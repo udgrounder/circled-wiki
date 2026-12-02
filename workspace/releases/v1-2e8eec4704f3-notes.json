@@ -1,0 +1,21 @@
+{
+  "release_id": "v1-2e8eec4704f3",
+  "source_revision": "30fc42aae5839ad93323e19adca9f55be7358d4a",
+  "previous_release": "v1-641590a89872",
+  "product_change_commits": ["30fc42aae5839ad93323e19adca9f55be7358d4a"],
+  "other_commits_since_previous_release_source": ["0cd20e6", "efe3d6e", "866f134"],
+  "changes": [
+    "Allow a Runtime Agent to submit curation output without an enabled external adapter.",
+    "Apply the same proposal, taxonomy, eligibility, review, revision and publication checks to submitted output.",
+    "Expose the manual path in queue and reconciliation responses."
+  ],
+  "validation": {
+    "committed_source": "436 regression tests and 90 independent focused tests passed on the matching source snapshot. Validator validated=15 invalid=0.",
+    "canary": "Upgraded v1-641590a89872 with dry-run and apply. Verified backup, exact asset map and release history, configuration and user-plane preservation, installed Validator (15 valid), and CLI entry point."
+  },
+  "compatibility": {
+    "configuration_migration_required": false,
+    "knowledge_migration_required": false
+  },
+  "rollback": "Restore the target's complete Control Plane backup if post-upgrade verification fails."
+}
