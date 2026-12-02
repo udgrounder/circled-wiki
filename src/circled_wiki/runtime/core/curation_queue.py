@@ -8,6 +8,8 @@ import threading
 from typing import Dict, List, Optional
 from uuid import UUID, uuid4
 
+from circled_wiki.config.settings import load_settings
+
 from .frontmatter import parse_markdown, render_markdown
 
 
@@ -161,6 +163,7 @@ def list_curation_queue(knowledge_root: Path, *, include_resolved: bool = False)
     rows: List[Dict[str, object]] = []
     if not root.is_dir():
         return rows
+    adapter_enabled = load_settings(knowledge_root.parent).curation.enabled
     for path in sorted(root.glob("*.md")):
         data = parse_markdown(path).frontmatter
         evidence_id = data.get("evidence_id")
@@ -175,6 +178,9 @@ def list_curation_queue(knowledge_root: Path, *, include_resolved: bool = False)
             "path": evidence_path,
             "status": "pending",
             "queue_path": path.relative_to(knowledge_root.parent).as_posix(),
+            "execution_mode": "configured_adapter" if adapter_enabled else "manual_agent",
+            "next_action": "run_configured_curation_batch" if adapter_enabled else "submit_curation_output",
+            "manual_next_action": "propose_update_then_submit_curation_output",
             **({
                 "reason": data["last_blocker"].get("reason"),
                 "reason_category": data["last_blocker"].get("reason_category"),

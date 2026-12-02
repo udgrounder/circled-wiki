@@ -615,6 +615,8 @@ routing_rules:
             self.assertEqual(result["status"], "configuration_required")
             self.assertEqual(result["reason"], "adapter_disabled")
             self.assertEqual(result["next_action"], "configure_curation_adapter")
+            self.assertEqual(result["manual_next_action"], "propose_update_then_submit_curation_output")
+            self.assertEqual(result["pending_count"], 1)
             self.assertEqual(list_curation_queue(root)[0]["evidence_id"], evidence_id)
 
     def test_reconcile_curation_never_applies_an_approved_update(self):

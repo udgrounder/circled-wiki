@@ -23,6 +23,14 @@ Evidence를 기존 Bundle과 비교하거나 신규 Draft를 작성한다.
 
 ## Checks
 
+- adapter 비활성은 정제 중단 조건이 아니다. `list-curation-queue`의 `execution_mode: manual_agent`이면
+  Agent가 Evidence 원문·`propose-update`·기존 Bundle 본문을 읽고 CurationOutput을 작성해
+  `submit-curation-output`(MCP: `submit_curation_output`)으로 제출한다. Runtime은 현재 proposal을 다시
+  계산하고 configured Curator와 같은 taxonomy·Security·revision·Review·Promotion Gate를 적용한다.
+  신규 생성·기존 append·`no_bundle`·manual/runbook Review 인계를 이 경로에서 처리하며, 설정을 임의로
+  활성화하거나 저수준 생성·revision으로 대체하지 않는다. Gate 실패는 Queue에 남긴다.
+- Inbox→Evidence 변환만 끝난 경우 Bundle 정제 완료로 보고하지 않는다. 요청 범위의 Queue 처리 전후
+  잔여 건수, Bundle 신규·갱신, `no_bundle`, Review 인계와 차단 건수를 구분해 보고한다.
 - 출처 권위·최신성·적용 범위
 - 의미 중복과 상충
 - Outcome 일반화 가능성

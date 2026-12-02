@@ -4,7 +4,10 @@ metadata:
   name: curation_reconciliation
   version: 1
   description: >-
-    Reconcile one queued Evidence item through the configured Curator. Each
+    Reconcile one queued Evidence item through the configured Curator, or submit
+    Agent-authored CurationOutput with submit-curation-output when the adapter
+    is disabled. Both paths recompute the proposal and share taxonomy, security,
+    revision, review and promotion Gates. Each
     outcome records its durable result and queue disposition. review_handoff is
     a Review card creation result, not a user-waiting state. The contract never
     approves a meaning change or applies an approved Bundle revision.
@@ -52,6 +55,7 @@ spec:
               reason_codes:
                 - proposal_blocked
                 - contract_or_gate_rejected
+                - taxonomy_creation_not_authorized
               safe_next_action: resolve_curation_gate
             adapter_execution:
               reason_codes:

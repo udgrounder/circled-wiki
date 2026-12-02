@@ -26,6 +26,7 @@ from .publisher import publish_changes, push_committed_changes, resume_pending_p
 from .candidates import curation_backlog_metrics, list_curation_candidates, list_pending_promotions, promote_curation_candidate, review_curation_candidate
 from .curation import (
     apply_automatic_curation_append, materialize_curation_candidate, run_configured_curation,
+    submit_curation_output,
     run_configured_curation_batch,
 )
 from .curation_reviews import (
@@ -218,6 +219,15 @@ class KnowledgeService:
     ) -> Dict[str, object]:
         raise ValueError(
             "direct candidate materialization is disabled; create a curation review and record a separate verification attempt"
+        )
+
+    def submit_curation_output(
+        self, evidence_id: str, output: Dict[str, object], *, generated_by: str,
+        curation_receipt: str,
+    ) -> Dict[str, object]:
+        return submit_curation_output(
+            self.knowledge_root, evidence_id, output,
+            generated_by=generated_by, curation_receipt=curation_receipt,
         )
 
     def promote_curation_candidate(

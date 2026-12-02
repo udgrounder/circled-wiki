@@ -387,6 +387,13 @@ def main() -> int:
     list_queue = subparsers.add_parser("list-curation-queue")
     list_queue.add_argument("--include-resolved", action="store_true")
     subparsers.add_parser("refresh-curation-queue")
+    submit_curation = subparsers.add_parser("submit-curation-output")
+    submit_curation.add_argument("--evidence", required=True)
+    submit_output = submit_curation.add_mutually_exclusive_group(required=True)
+    submit_output.add_argument("--output", help="Agent-authored CurationOutput JSON")
+    submit_output.add_argument("--output-file", help="UTF-8 CurationOutput JSON file")
+    submit_curation.add_argument("--generated-by", required=True)
+    submit_curation.add_argument("--curation-receipt", required=True)
     decide_review = subparsers.add_parser("decide-curation-review")
     decide_review.add_argument("--review", required=True)
     decide_review.add_argument("--action", required=True, choices=("approve", "no_bundle", "needs_changes", "needs_review"))
@@ -884,6 +891,13 @@ def main() -> int:
         print(json.dumps(service.list_curation_queue(include_resolved=args.include_resolved), ensure_ascii=False, indent=2)); return 0
     if args.command == "refresh-curation-queue":
         print(json.dumps(service.refresh_curation_queue(), ensure_ascii=False, indent=2)); return 0
+    if args.command == "submit-curation-output":
+        payload = Path(args.output_file).read_text(encoding="utf-8") if args.output_file else args.output
+        result = service.submit_curation_output(
+            args.evidence, json.loads(payload), generated_by=args.generated_by,
+            curation_receipt=args.curation_receipt,
+        )
+        print(json.dumps(result, ensure_ascii=False, indent=2)); return 0
     if args.command == "decide-curation-review":
         print(json.dumps(service.decide_curation_review(args.review, action=args.action, actor=args.actor, note=args.note), ensure_ascii=False, indent=2)); return 0
     if args.command == "apply-approved-curation-update":

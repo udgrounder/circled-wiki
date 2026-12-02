@@ -1,5 +1,6 @@
 """Safe materialization of validated curation output into Draft candidates."""
 
+from dataclasses import replace
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -234,92 +235,11 @@ def _run_configured_curation(
             output = validate_curation_output(payload, [evidence_id])
             receipt = f"curation://{config.provider}/{config.model}/{config.profile_version}"
             completed_receipt = _completed_receipt(receipt_metadata, "completed")
-            if output.action == "no_bundle":
-                review = generate_curation_review(
-                    knowledge_root, evidence_id, output,
-                    generated_by=settings.operator_agent, curation_receipt=receipt,
-                    receipt_metadata=completed_receipt,
-                )
-                decision = decide_curation_review(
-                    knowledge_root, str(review["review_id"]), action="no_bundle",
-                    actor=settings.operator_agent,
-                    note="Configured Curator completed a contract-valid no_bundle decision.",
-                )
-                return {
-                    "action": "no_bundle", "evidence_id": evidence_id,
-                    "review_id": review["review_id"], "decision": decision,
-                }
-            if (
-                not output.existing_bundle_candidates
-                and proposal.get("creation_authorized") is False
-                and not _is_taxonomy_authorized_creation(output, proposal)
-            ):
-                try:
-                    taxonomy_proposal = record_taxonomy_change_proposal(
-                        knowledge_root,
-                        evidence_id=evidence_id,
-                        domain=output.domain,
-                        bundle_type=output.bundle_type,
-                        rationale=(
-                            "Configured Curator identified a new classification route that is not "
-                            "authorized by the current installation taxonomy."
-                        ),
-                    )
-                except (OSError, ValueError) as error:
-                    taxonomy_proposal = {"notification_delivery_error": str(error)}
-                return _record_curation_failure(
-                    evidence, knowledge_root, provider=config.provider, model=config.model,
-                    profile_version=config.profile_version,
-                    failure_kind="taxonomy_creation_not_authorized",
-                    receipt_metadata=_completed_receipt(receipt_metadata, "taxonomy_creation_not_authorized"),
-                ) | {"taxonomy_proposal": taxonomy_proposal}
-            if _is_eligible_automatic_update(knowledge_root, output, proposal):
-                updated = apply_automatic_curation_update(
-                    knowledge_root, evidence_id, output, actor=settings.operator_agent,
-                    curation_receipt=receipt,
-                    security_receipt=_automatic_security_receipt(config, evidence),
-                )
-                complete_curation_work(knowledge_root, evidence_id)
-                return updated
-            if (
-                output.action in AUTOMATIC_UPDATE_TYPES
-                and output.existing_bundle_candidates
-            ):
-                return _record_curation_failure(
-                    evidence, knowledge_root, provider=config.provider, model=config.model,
-                    profile_version=config.profile_version,
-                    failure_kind="contract_or_gate_rejected",
-                    receipt_metadata=_completed_receipt(receipt_metadata, "contract_or_gate_rejected"),
-                )
-            if output.action != "no_bundle" and output.bundle_type not in PRE_CREATION_REVIEW_TYPES:
-                materialized = materialize_curation_candidate(
-                    knowledge_root, evidence_id, output,
-                    generated_by=settings.operator_agent, curation_receipt=receipt,
-                    receipt_metadata=completed_receipt,
-                    taxonomy_rule=_authorized_taxonomy_rule(proposal),
-                )
-                result = _auto_promote_materialized_candidate(
-                    knowledge_root, materialized, actor=settings.operator_agent,
-                    security_receipt=_automatic_security_receipt(config, evidence),
-                )
-                notification = materialized.get("user_notification")
-                if isinstance(notification, dict):
-                    result["user_notification"] = notification
-                    result["user_message"] = notification["summary"]
-                return result
-            review = generate_curation_review(
-                knowledge_root, evidence_id, output, generated_by=settings.operator_agent,
-                curation_receipt=receipt,
-                receipt_metadata=completed_receipt,
+            return _apply_curation_output(
+                knowledge_root, evidence_id, output, evidence=evidence,
+                proposal=proposal, config=config, actor=settings.operator_agent,
+                receipt=receipt, completed_receipt=completed_receipt,
             )
-            return {
-                **review,
-                "handoff": {
-                    "status": "queued_for_review",
-                    "queue": "knowledge/curation-reviews/",
-                    "next_action": "Wait for the assigned reviewer or verification Agent; do not request a decision in the current conversation.",
-                },
-            }
         except subprocess.TimeoutExpired:
             failure_kind = "timeout"
         except json.JSONDecodeError:
@@ -335,6 +255,146 @@ def _run_configured_curation(
         profile_version=config.profile_version, failure_kind=failure_kind,
         receipt_metadata=_completed_receipt(receipt_metadata, failure_kind),
     )
+
+
+def submit_curation_output(
+    knowledge_root: Path, evidence_id: str, output: Dict[str, object], *,
+    generated_by: str, curation_receipt: str,
+) -> Dict[str, object]:
+    """Consume Agent analysis without an adapter, preserving all existing Gates."""
+    if not generated_by.strip() or not curation_receipt.strip():
+        raise ValueError("generated_by and curation_receipt are required")
+    knowledge_root = knowledge_root.resolve()
+    if evidence_id not in {item["evidence_id"] for item in list_curation_queue(knowledge_root)}:
+        raise ValueError("submitted curation output requires a pending Curation Queue item")
+    evidence = find_document_by_id(knowledge_root, evidence_id)
+    if evidence is None or evidence.frontmatter.get("type") != "evidence":
+        raise ValueError("evidence_id must refer to an existing Evidence Record")
+    try:
+        _require_curation_eligible_evidence(evidence)
+    except ValueError:
+        return _record_curation_blocker(evidence, knowledge_root, "contract_or_gate_rejected")
+    if evidence_original_bytes(evidence) is None:
+        return _record_curation_blocker(evidence, knowledge_root, "evidence_original_unavailable")
+    settings = load_settings(knowledge_root.parent)
+    config = replace(settings.curation, provider="manual", model=generated_by.strip())
+    metadata = _configured_receipt_metadata(
+        evidence, config, started_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        status="started",
+    )
+    proposal = propose_update(knowledge_root, evidence_id)
+    conditions = proposal.get("blocking_conditions", [])
+    failure_kind = "proposal_blocked"
+    if isinstance(conditions, list) and not conditions:
+        try:
+            validated = validate_curation_output(output, [evidence_id])
+            return _apply_curation_output(
+                knowledge_root, evidence_id, validated, evidence=evidence,
+                proposal=proposal, config=config, actor=generated_by.strip(),
+                receipt=curation_receipt.strip(),
+                completed_receipt=_completed_receipt(metadata, "completed"),
+            )
+        except (ValueError, OSError):
+            failure_kind = "contract_or_gate_rejected"
+    return _record_curation_failure(
+        evidence, knowledge_root, provider=config.provider, model=config.model,
+        profile_version=config.profile_version, failure_kind=failure_kind,
+        receipt_metadata=_completed_receipt(metadata, failure_kind),
+    )
+
+
+def _apply_curation_output(
+    knowledge_root: Path, evidence_id: str, output: CurationOutput, *,
+    evidence, proposal: Dict[str, object], config, actor: str,
+    receipt: str, completed_receipt: Dict[str, object],
+) -> Dict[str, object]:
+    """Apply adapter or Agent output through the same taxonomy and security Gates."""
+    if output.action == "no_bundle":
+        review = generate_curation_review(
+            knowledge_root, evidence_id, output,
+            generated_by=actor, curation_receipt=receipt,
+            receipt_metadata=completed_receipt,
+        )
+        decision = decide_curation_review(
+            knowledge_root, str(review["review_id"]), action="no_bundle",
+            actor=actor,
+            note="Configured Curator completed a contract-valid no_bundle decision.",
+        )
+        return {
+            "action": "no_bundle", "evidence_id": evidence_id,
+            "review_id": review["review_id"], "decision": decision,
+        }
+    if (
+        not output.existing_bundle_candidates
+        and proposal.get("creation_authorized") is not None
+        and not _is_taxonomy_authorized_creation(output, proposal)
+    ):
+        try:
+            taxonomy_proposal = record_taxonomy_change_proposal(
+                knowledge_root,
+                evidence_id=evidence_id,
+                domain=output.domain,
+                bundle_type=output.bundle_type,
+                rationale=(
+                    "Configured Curator identified a new classification route that is not "
+                    "authorized by the current installation taxonomy."
+                ),
+            )
+        except (OSError, ValueError) as error:
+            taxonomy_proposal = {"notification_delivery_error": str(error)}
+        return _record_curation_failure(
+            evidence, knowledge_root, provider=config.provider, model=config.model,
+            profile_version=config.profile_version,
+            failure_kind="taxonomy_creation_not_authorized",
+            receipt_metadata=_completed_receipt(completed_receipt, "taxonomy_creation_not_authorized"),
+        ) | {"taxonomy_proposal": taxonomy_proposal}
+    if _is_eligible_automatic_update(knowledge_root, output, proposal):
+        updated = apply_automatic_curation_update(
+            knowledge_root, evidence_id, output, actor=actor,
+            curation_receipt=receipt,
+            security_receipt=_automatic_security_receipt(config, evidence),
+        )
+        complete_curation_work(knowledge_root, evidence_id)
+        return updated
+    if (
+        output.action in AUTOMATIC_UPDATE_TYPES
+        and output.existing_bundle_candidates
+    ):
+        return _record_curation_failure(
+            evidence, knowledge_root, provider=config.provider, model=config.model,
+            profile_version=config.profile_version,
+            failure_kind="contract_or_gate_rejected",
+            receipt_metadata=_completed_receipt(completed_receipt, "contract_or_gate_rejected"),
+        )
+    if output.action != "no_bundle" and output.bundle_type not in PRE_CREATION_REVIEW_TYPES:
+        materialized = materialize_curation_candidate(
+            knowledge_root, evidence_id, output,
+            generated_by=actor, curation_receipt=receipt,
+            receipt_metadata=completed_receipt,
+            taxonomy_rule=_authorized_taxonomy_rule(proposal),
+        )
+        result = _auto_promote_materialized_candidate(
+            knowledge_root, materialized, actor=actor,
+            security_receipt=_automatic_security_receipt(config, evidence),
+        )
+        notification = materialized.get("user_notification")
+        if isinstance(notification, dict):
+            result["user_notification"] = notification
+            result["user_message"] = notification["summary"]
+        return result
+    review = generate_curation_review(
+        knowledge_root, evidence_id, output, generated_by=actor,
+        curation_receipt=receipt,
+        receipt_metadata=completed_receipt,
+    )
+    return {
+        **review,
+        "handoff": {
+            "status": "queued_for_review",
+            "queue": "knowledge/curation-reviews/",
+            "next_action": "Wait for the assigned reviewer or verification Agent; do not request a decision in the current conversation.",
+        },
+    }
 
 
 def apply_automatic_curation_append(

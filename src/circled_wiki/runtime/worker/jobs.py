@@ -135,6 +135,8 @@ def reconcile_curation(knowledge_root: Path, limit: int = 100) -> Dict[str, obje
             "status": "configuration_required",
             "reason": "adapter_disabled",
             "next_action": "configure_curation_adapter",
+            "manual_next_action": "propose_update_then_submit_curation_output",
+            "pending_count": len(list_curation_queue(knowledge_root)),
         }
     refresh_curation_queue(knowledge_root)
     stages = contract["contract"]["stages"]

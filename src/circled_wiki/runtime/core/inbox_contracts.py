@@ -109,7 +109,7 @@ SUPPORTED_CURATION_OUTCOMES = {
                 "safe_next_action": "restore_evidence_original",
             },
             "gate": {
-                "reason_codes": ["proposal_blocked", "contract_or_gate_rejected"],
+                "reason_codes": ["proposal_blocked", "contract_or_gate_rejected", "taxonomy_creation_not_authorized"],
                 "safe_next_action": "resolve_curation_gate",
             },
             "adapter_execution": {
