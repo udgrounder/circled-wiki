@@ -1,0 +1,18 @@
+{
+  "release_id": "v1-cf26d4f7b8bf",
+  "source_revision": "0b0b5ee824bada3ef17f05342b8e8f713da1b291",
+  "previous_deployed_release": "v1-641590a89872",
+  "product_change_commits": ["30fc42a", "0b0b5ee"],
+  "other_commits_since_previous_release_source": ["0cd20e6", "efe3d6e", "866f134", "2f21dec"],
+  "changes": [
+    "Allow Agent-authored curation output through the normal gates when the adapter is disabled.",
+    "Use the configured publication policy for Commit and Push at handoff or completion. Verify the remote revision and retry failed pushes.",
+    "Upgrade two previously reviewed variants of the publication guidance by exact checksum while retaining their original contents in the deployment backup."
+  ],
+  "validation": {
+    "source": "436 tests passed; Validator 15 valid, 0 invalid.",
+    "canary": "22 installed Runtime tests passed. Exact release manifest and history, prior instructions in backup, and installation configuration verified."
+  },
+  "compatibility": "No migration of installation configuration or user-owned data.",
+  "rollback": "Restore the complete Control Plane backup referenced by the deployment receipt if post-upgrade verification fails."
+}
