@@ -59,7 +59,8 @@ Graphify 설치와 MCP 등록은 `.circled-wiki/GRAPHIFY.md`를 따른다. Circl
 ## Shutdown and Recovery
 
 - 변경을 발행하기 전에 `validate`를 통과한다.
-- 자동 Git commit은 보안 Gate와 staged 변경 검사를 통과한 `knowledge/` 변경에만 사용한다.
-- Push 권한이 있어도 Commit 이후의 Push는 별도 승인된 실행 경로와 remote/branch 검증이 구현되기 전에는 실행하지 않는다.
+- 정제·발행의 처리 주체가 바뀌거나 작업을 마칠 때 `agent-rules/publication.md`를 따라 Commit·Push를 한 작업 단위로 수행한다. Push는 `config.yaml`의 `publication` 설정(`push_enabled`, `push_remote`, `push_branch`)과 발행 권한을 확인한 뒤 실행한다.
+- Push 전에는 보안 Gate와 staging 검사를 통과한 `knowledge/` 변경과 허용된 상태 기록만 들어 있는지 확인한다. 백업·운영 이슈·알림·분류 제안·Bundle 리빌딩 기록은 포함하지 않는다.
+- Push 후 원격 브랜치 revision을 로컬 commit과 대조한다. 실패하거나 일치하지 않으면 `publication_pending`으로 유지하고 다음 실행에서 `resume-pending-push`로 재시도한다.
 - 실패·검토 필요 원본은 `.raw/` 또는 Inbox에 보존하고 원인을 기록한다.
 - 종료 전 미완료 Runtime Task와 pending Inbox 상태를 사용자에게 요약한다.

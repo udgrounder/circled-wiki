@@ -20,6 +20,7 @@ Evidence를 기존 Bundle과 비교하거나 신규 Draft를 작성한다.
 - 중복·충돌·관련성 분석
 - 비변경 정제 제안
 - 신규 Draft 생성 또는 revision 조건부 갱신
+- 처리 주체 전환 또는 정제 종료 시 `publication.md`에 따라 허용된 변경을 Commit하고, 설정과 발행 권한이 허용할 때 같은 작업 단위에서 Push한다. 원격 revision 검증이 실패하면 `publication_pending`으로 유지하고 `resume-pending-push`로 재시도한다.
 
 ## Checks
 

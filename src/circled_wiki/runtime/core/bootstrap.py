@@ -81,6 +81,14 @@ KNOWN_LEGACY_ASSET_CHECKSUMS = {
     f"{CONTROL_PLANE}/runtime/pyproject.toml": {
         "sha256:bdf11c7658c6f6e1b33eaaf50b0f2c72f3c587c648603c3b14a0b739ab4c0a76",
     },
+    # These reviewed variants introduced the Commit/Push policy now included
+    # in the product. Only these exact predecessors can upgrade automatically.
+    f"{CONTROL_PLANE}/agent-rules/knowledge-curation.md": {
+        "sha256:043c65100e3837f9bf3a49b48dc03630ff1ffb6b60bf772e6b62dafcda450a2d",
+    },
+    f"{CONTROL_PLANE}/AUTONOMOUS_AGENT_STARTUP.md": {
+        "sha256:381f644f77f97edf10214be8efa251472f94034f83226cb7eb5cd093fb3a6e2b",
+    },
 }
 MANAGED_DIRECTORIES = (
     f"{CONTROL_PLANE}/agent-rules", f"{CONTROL_PLANE}/templates", f"{CONTROL_PLANE}/policies",
